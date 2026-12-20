@@ -84,7 +84,6 @@ class Snake(GameObject):
 
     def __init__(self, positions=None):
         """Initializes the snake with its starting positions and direction."""
-
         if positions is None:
             positions = [(5, 5), (4, 5), (3, 5)]
 
