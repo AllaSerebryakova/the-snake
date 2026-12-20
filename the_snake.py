@@ -23,6 +23,7 @@ SNAKE_COLOR = (0, 255, 0)
 # Настройки игры:
 SPEED = 20
 SNAKE_UPDATE = pygame.USEREVENT
+pygame.init()
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT), 0, 32)
 clock = pygame.time.Clock()
 
@@ -168,7 +169,6 @@ def draw_board(screen):
 
 def main():
     """Initializes the game and runs the main game loop."""
-    pygame.init()
     pygame.display.set_caption('Змейка')
 
     snake = Snake([(5, 5), (4, 5), (3, 5)])
