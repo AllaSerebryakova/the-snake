@@ -2,6 +2,7 @@
 from random import randint
 
 import pygame
+
 # Константы для размеров поля и сетки:
 SCREEN_WIDTH, SCREEN_HEIGHT = 640, 480
 GRID_SIZE = 20
@@ -25,6 +26,7 @@ SNAKE_UPDATE = pygame.USEREVENT
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT), 0, 32)
 clock = pygame.time.Clock()
 
+
 def handle_keys(event, game_object):
     """Handles keyboard events and changes the object's direction."""
     if event.type == pygame.KEYDOWN:
@@ -43,7 +45,7 @@ class GameObject:
 
     def __init__(self, position=None, body_color=None):
         """Initializes the object with its positions and color."""
-        self.position = position
+        self.position = position if position is not None else (0, 0)
         self.body_color = body_color
 
     def draw(self):
@@ -57,7 +59,6 @@ class Apple(GameObject):
     def __init__(self, position=(0, 0), body_color=APPLE_COLOR):
         """Initializes the apple with its position and color."""
         super().__init__(position, body_color)
-        self.body_color = APPLE_COLOR
 
     def randomize_position(self, snake):
         """Generates a random positions for the apple."""
@@ -86,7 +87,7 @@ class Snake(GameObject):
 
         if positions is None:
             positions = [(5, 5), (4, 5), (3, 5)]
-        
+
         super().__init__(positions, SNAKE_COLOR)
         self.start_position = positions.copy()
         self.positions = positions.copy()  # список кортежей
@@ -96,10 +97,12 @@ class Snake(GameObject):
 
     @property
     def positions(self):
+        """Return the snake's positions."""
         return self.position
 
     @positions.setter
     def positions(self, value):
+        """Set the snake's positions."""
         self.position = value
 
     def move(self, grow=False):
