@@ -1,5 +1,10 @@
 """Игра «Змейка» с использованием Pygame."""
 from random import randint
+<<<<<<< HEAD
+=======
+
+import pygame
+>>>>>>> f9f47669f1b61e5f14ea5b77b7a55b885259d70b
 
 import pygame
 # Константы для размеров поля и сетки:
