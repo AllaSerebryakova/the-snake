@@ -1,5 +1,5 @@
 """Игра «Змейка» с использованием Pygame."""
-from random import randint
+from random import randint, choice
 
 import pygame
 
@@ -27,184 +27,153 @@ pygame.init()
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT), 0, 32)
 clock = pygame.time.Clock()
 
+DIRECTION_MAP = {
+    (LEFT, pygame.K_UP): UP,
+    (RIGHT, pygame.K_UP): UP,
+    (LEFT, pygame.K_DOWN): DOWN,
+    (RIGHT, pygame.K_DOWN): DOWN,
+    (UP, pygame.K_LEFT): LEFT,
+    (DOWN, pygame.K_LEFT): LEFT,
+    (UP, pygame.K_RIGHT): RIGHT,
+    (DOWN, pygame.K_RIGHT): RIGHT,
+}
+
 
 def handle_keys(event, game_object):
     """Handles keyboard events and changes the object's direction."""
+    if event.type == pygame.QUIT:
+        pygame.quit()
+        raise SystemExit
+
     if event.type == pygame.KEYDOWN:
-        if event.key == pygame.K_UP and game_object.direction != DOWN:
-            game_object.next_direction = UP
-        elif event.key == pygame.K_DOWN and game_object.direction != UP:
-            game_object.next_direction = DOWN
-        elif event.key == pygame.K_LEFT and game_object.direction != RIGHT:
-            game_object.next_direction = LEFT
-        elif event.key == pygame.K_RIGHT and game_object.direction != LEFT:
-            game_object.next_direction = RIGHT
+        game_object.next_direction = DIRECTION_MAP.get(
+            (game_object.direction, event.key),
+            game_object.direction
+        )
 
 
 class GameObject:
     """Represents a base class for game objects."""
 
-    def __init__(self, position=None, body_color=None):
+    def __init__(self, body_color=None):
         """Initializes the object with its positions and color."""
-        self.position = position if position is not None else (0, 0)
+        self.position = (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)
         self.body_color = body_color
 
     def draw(self):
         """Draws the game object on the screen."""
-        pass
+        raise NotImplementedError
 
 
 class Apple(GameObject):
     """Represents the apple in the game."""
 
-    def __init__(self, position=(0, 0), body_color=APPLE_COLOR):
+    def __init__(self, occupied_positions=None):
         """Initializes the apple with its position and color."""
-        super().__init__(position, body_color)
+        super().__init__(APPLE_COLOR)
+        self.randomize_position(occupied_positions or [])
 
-    def randomize_position(self, snake):
-        """Generates a random positions for the apple."""
+    def randomize_position(self, occupied_positions):
+        """Generate a random position for the apple."""
         while True:
-            x = randint(0, GRID_WIDTH - 1)
-            y = randint(0, GRID_HEIGHT - 1)
+            x = randint(0, GRID_WIDTH - 1) * GRID_SIZE
+            y = randint(0, GRID_HEIGHT - 1) * GRID_SIZE
 
-            position = (x, y)
+            self.position = (x, y)
 
-            if position not in snake.position:
-                return position
+            if self.position not in occupied_positions:
+                break
 
-    def draw(self, screen):
-        """Draws the apple on the game screen."""
-        apple = pygame.Rect(self.position[0] * GRID_SIZE,
-                            self.position[1] * GRID_SIZE, GRID_SIZE,
-                            GRID_SIZE)
-        pygame.draw.rect(screen, self.body_color, apple, 0, 9)
+    def draw(self):
+        """Draw the apple on the game screen."""
+        rect = pygame.Rect(self.position, (GRID_SIZE, GRID_SIZE))
+        pygame.draw.rect(screen, self.body_color, rect, 0, 9)
 
 
 class Snake(GameObject):
     """Represents the snake in the game."""
 
-    def __init__(self, positions=None):
+    def __init__(self):
         """Initializes the snake with its starting positions and direction."""
-        if positions is None:
-            positions = [(5, 5), (4, 5), (3, 5)]
+        super().__init__(SNAKE_COLOR)
+        self.reset()
 
-        super().__init__(positions, SNAKE_COLOR)
-        self.start_position = positions.copy()
-        self.positions = positions.copy()  # список кортежей
-        self.length = len(self.positions)
-        self.direction = RIGHT
-        self.next_direction = RIGHT
-
-    @property
-    def positions(self):
-        """Return the snake's positions."""
-        return self.position
-
-    @positions.setter
-    def positions(self, value):
-        """Set the snake's positions."""
-        self.position = value
-
-    def move(self, grow=False):
-        """Calculates the coordinates for the snake."""
-        new_head = self.get_next_head_position()
-
-        if grow:
-            self.positions = [new_head] + self.positions
-        else:
-            self.positions = [new_head] + self.positions[:-1]
-
-        self.length = len(self.positions)
-
-    def get_next_head_position(self):
-        """Returns the next position of the snake's head."""
+    def move(self):
+        """Move the snake one step forward."""
         head_x, head_y = self.get_head_position()
+        direction_x, direction_y = self.direction
 
-        return (
-            (head_x + self.direction[0]) % GRID_WIDTH,
-            (head_y + self.direction[1]) % GRID_HEIGHT
+        self.position = (
+            (head_x + direction_x * GRID_SIZE) % SCREEN_WIDTH,
+            (head_y + direction_y * GRID_SIZE) % SCREEN_HEIGHT
         )
+
+        self.positions.insert(0, self.position)
+
+        if len(self.positions) > self.length:
+            self.last = self.positions.pop()
+        else:
+            self.last = None
 
     def reset(self):
         """Returns the snake to its initial state."""
-        self.positions = self.start_position.copy()
-        self.length = len(self.positions)
-        self.direction = RIGHT
-        self.next_direction = RIGHT
+        self.position = (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)
+        self.positions = [self.position]
+        self.length = 1
+        self.direction = choice((UP, DOWN, LEFT, RIGHT))
+        self.next_direction = None
+        self.last = None
 
-    def check_collision(self, next_position, grow=False):
-        """Checks whether the snake collides with itself."""
-        if grow:
-            body = self.positions[1:]
-        else:
-            body = self.positions[1:-1]
+    def draw(self):
+        """Draw all snake positions on the game screen."""
+        for position in self.positions:
+            rect = pygame.Rect(position, (GRID_SIZE, GRID_SIZE))
+            pygame.draw.rect(screen, SNAKE_COLOR, rect, 0, 5)
 
-        return next_position in body
-
-    def draw(self, screen):
-        """Draws all snake segments on the game screen."""
-        for segment in self.positions:
-            segment_rect = (segment[0] * GRID_SIZE, segment[1] * GRID_SIZE,
-                            GRID_SIZE, GRID_SIZE)
-            pygame.draw.rect(screen, SNAKE_COLOR, segment_rect, 0, 5)
+        if self.last:
+            rect = pygame.Rect(self.last, (GRID_SIZE, GRID_SIZE))
+            pygame.draw.rect(screen, BOARD_BACKGROUND_COLOR, rect)
 
     def get_head_position(self):
-        """Returns the current position of the snake's head."""
+        """Return the current position of the snake's head."""
         return self.positions[0]
 
     def update_direction(self):
         """Updates the snake's movement direction."""
-        self.direction = self.next_direction
-
-
-def draw_board(screen):
-    """Draws the border around the game field."""
-    pygame.draw.rect(
-        screen,
-        BORDER_COLOR,
-        (0, 0, SCREEN_WIDTH, SCREEN_HEIGHT),
-        2
-    )
+        if self.next_direction is not None:
+            self.direction = self.next_direction
+            self.next_direction = None
 
 
 def main():
     """Initializes the game and runs the main game loop."""
     pygame.display.set_caption('Змейка')
 
-    snake = Snake([(5, 5), (4, 5), (3, 5)])
-    apple = Apple((0, 0))
-    apple.position = apple.randomize_position(snake)
+    snake = Snake()
+    apple = Apple(snake.positions)
 
     pygame.time.set_timer(SNAKE_UPDATE, 200)
 
-    running = True
-    while running:
+    while True:
         for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                pygame.quit()
-                raise SystemExit
 
             handle_keys(event, snake)
 
             if event.type == SNAKE_UPDATE:
                 snake.update_direction()
+                snake.move()
 
-                next_position = snake.get_next_head_position()
-                grow = next_position == apple.position
-
-                if snake.check_collision(next_position, grow):
+                if snake.get_head_position() in snake.positions[1:]:
                     snake.reset()
-                    apple.position = apple.randomize_position(snake)
-                else:
-                    snake.move(grow=grow)
+                    screen.fill(BOARD_BACKGROUND_COLOR)
+                    apple.randomize_position(snake.positions)
 
-                    if grow:
-                        apple.position = apple.randomize_position(snake)
+                if snake.get_head_position() == apple.position:
+                    snake.length += 1
+                    apple.randomize_position(snake.positions)
 
-        screen.fill(BOARD_BACKGROUND_COLOR)
-        apple.draw(screen)
-        snake.draw(screen)
-        draw_board(screen)
+        apple.draw()
+        snake.draw()
 
         pygame.display.update()
         clock.tick(SPEED)
