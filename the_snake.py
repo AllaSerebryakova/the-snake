@@ -1,7 +1,6 @@
 """Игра «Змейка» с использованием Pygame."""
-from random import randint, choice
-
 import pygame
+from random import choice, randint
 
 # Константы для размеров поля и сетки:
 SCREEN_WIDTH, SCREEN_HEIGHT = 640, 480
