@@ -39,17 +39,25 @@ DIRECTION_MAP = {
 }
 
 
-def handle_keys(event, game_object):
-    """Handles keyboard events and changes the object's direction."""
-    if event.type == pygame.QUIT:
-        pygame.quit()
-        raise SystemExit
+def handle_keys(game_object):
+    """Handles keyboard and game events."""
+    update_game = False
 
-    if event.type == pygame.KEYDOWN:
-        game_object.next_direction = DIRECTION_MAP.get(
-            (game_object.direction, event.key),
-            game_object.direction
-        )
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            raise SystemExit
+
+        if event.type == pygame.KEYDOWN:
+            game_object.next_direction = DIRECTION_MAP.get(
+                (game_object.direction, event.key),
+                game_object.direction
+            )
+
+        if event.type == SNAKE_UPDATE:
+            update_game = True
+
+    return update_game
 
 
 class GameObject:
@@ -62,7 +70,9 @@ class GameObject:
 
     def draw(self):
         """Draws the game object on the screen."""
-        raise NotImplementedError
+        raise NotImplementedError(
+            f'Метод draw() не реализован в классе {self.__class__.__name__}'
+        )
 
 
 class Apple(GameObject):
@@ -76,10 +86,10 @@ class Apple(GameObject):
     def randomize_position(self, occupied_positions):
         """Generate a random position for the apple."""
         while True:
-            x = randint(0, GRID_WIDTH - 1) * GRID_SIZE
-            y = randint(0, GRID_HEIGHT - 1) * GRID_SIZE
 
-            self.position = (x, y)
+            self.position = (randint(0, GRID_WIDTH - 1) * GRID_SIZE,
+                             randint(0, GRID_HEIGHT - 1) * GRID_SIZE
+                             )
 
             if self.position not in occupied_positions:
                 break
@@ -97,6 +107,7 @@ class Snake(GameObject):
         """Initializes the snake with its starting positions and direction."""
         super().__init__(SNAKE_COLOR)
         self.reset()
+        self.direction = RIGHT
 
     def move(self):
         """Move the snake one step forward."""
@@ -117,7 +128,6 @@ class Snake(GameObject):
 
     def reset(self):
         """Returns the snake to its initial state."""
-        self.position = (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)
         self.positions = [self.position]
         self.length = 1
         self.direction = choice((UP, DOWN, LEFT, RIGHT))
@@ -155,22 +165,19 @@ def main():
     pygame.time.set_timer(SNAKE_UPDATE, 200)
 
     while True:
-        for event in pygame.event.get():
+        if handle_keys(snake):
+            snake.update_direction()
+            snake.move()
 
-            handle_keys(event, snake)
+            if (snake.length >= 4
+                    and snake.get_head_position() in snake.positions[1:]):
+                snake.reset()
+                screen.fill(BOARD_BACKGROUND_COLOR)
+                apple.randomize_position(snake.positions)
 
-            if event.type == SNAKE_UPDATE:
-                snake.update_direction()
-                snake.move()
-
-                if snake.get_head_position() in snake.positions[1:]:
-                    snake.reset()
-                    screen.fill(BOARD_BACKGROUND_COLOR)
-                    apple.randomize_position(snake.positions)
-
-                if snake.get_head_position() == apple.position:
-                    snake.length += 1
-                    apple.randomize_position(snake.positions)
+            elif snake.get_head_position() == apple.position:
+                snake.length += 1
+                apple.randomize_position(snake.positions)
 
         apple.draw()
         snake.draw()
